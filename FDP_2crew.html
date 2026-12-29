@@ -1,0 +1,42 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>FDP | 2名編成</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:780px;padding:3%;background:#eef3f7;color:#132e47;font:16px system-ui;font-variant-numeric:tabular-nums}header,section{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{font-size:24px}button,select,input{border:1px solid #adc1d0;color:inherit;background:white;padding:10px;border-radius:9px;font:bold 18px system-ui}button{font-size:15px}article,main{display:grid;grid-template-columns:1fr 1fr;gap:15px;padding:18px;background:white;border-radius:16px;margin:10px 0}main{background:#102d48;color:#d6e7f6}b{display:block;font-size:24px;color:white}main div:nth-child(-n+2) b{font-size:32px;color:#74e5dd}input,select{display:block;width:100%;margin-top:5px;min-width:0}label{min-width:0;font-size:14px;font-weight:600}small,p,footer{font-size:14px;line-height:1.6}p{margin:8px 0}#warn{color:#a03222;font-weight:bold}summary{cursor:pointer;padding:12px 0}table{width:100%;font-size:13px;text-align:center;border-collapse:collapse}td,th{padding:7px 2px;border:1px solid #ccd9e3}td.on{background:#10695e;color:white}footer{margin-top:15px;color:#41576a}@media(max-width:520px){main,article{padding:12px;gap:10px}main div:nth-child(-n+2) b,b{font-size:21px}main{font-size:13px}table{font-size:11px}h1{font-size:20px}}
+</style>
+<header><h1>FDP Calculator　<small>2名編成</small></h1><button id="clear">クリア</button></header>
+<article><label>飛行勤務開始時刻<input id=s inputmode=numeric placeholder="例 0600"></label><label>予定着陸回数<select id=n><option value="">選択</option><option value=0>1〜2回</option><option value=1>3回</option><option value=2>4回</option><option value=3>5回</option><option value=4>6回</option></select></label></article>
+<main aria-live=polite><div>FDP Limit<b></b></div><div>FDP 余裕<b></b></div><div>FDP 上限<b></b></div><div>乗務時間上限<b></b></div><div>予想 Block In<b></b></div><div>Latest Block Out *<b></b></div><div>予想 FDP<b></b></div><div>乗務時間の余裕<b></b></div></main>
+<p id=warn role=alert></p>
+<section><strong>最終便の試算</strong><small>任意入力</small></section>
+<article><label>予定 Block In<input id=end inputmode=numeric placeholder="例 1630"></label><label>到着遅延（分）<input id=d inputmode=numeric placeholder="空欄は 0"></label><label>最終便 Block Time<input id=last inputmode=numeric placeholder="例 0130"></label><label>最終便より前の乗務時間計<input id=prev inputmode=numeric placeholder="初便なら 0000"></label></article>
+<p>時刻・時間は4桁で入力。全時刻は同一時間帯。開始より早い予定到着は翌日扱い。遅延は予定到着に加算。</p>
+<p>* FDP Limit から最終便の Block Time を引いた参考値。乗務時間の余裕は前便までの合計と最終便の時間から別計算。黄色は残り30分以下、赤は超過（表示上の目安）。</p>
+<details><summary>適用表を確認　乗務時間 / FDP</summary><table id=t></table></details>
+<footer>照合用試作版 ｜ OM 26.11（24 DEC 2026）提供画像の2名編成表のみ。延長・待機・休養等は未反映。運航可否は現行の社内規程と正式な手順で確認してください。</footer>
+<script>
+const $=id=>document.getElementById(id),out=[...document.querySelectorAll('b')],ranges=['00:00–04:59','05:00–05:59','06:00–13:59','14:00–15:59','16:00–16:59','17:00–23:59'];
+const fmt=m=>[Math.floor(m/60),m%60].map(x=>String(x).padStart(2,'0')).join(':'),clock=m=>(m>=1440?'翌日 ':m<0?'前日 ':'')+fmt((m+1440)%1440);
+function limits(r,c){return [(r===0||r===5?540:600)-(c?60:0),[660,720,780,720,660,660][r]-30*c]}
+$('t').innerHTML='<tr><th>開始</th>'+['≤2','3','4','5','6'].map(x=>'<th>'+x+'回</th>').join('')+'</tr>'+ranges.map((x,r)=>'<tr><th>'+x+'</th>'+[0,1,2,3,4].map(c=>'<td id="a'+r+c+'">'+limits(r,c).map(fmt).join(' /<wbr> ')+'</td>').join('')+'</tr>').join('');
+function calc(){
+out.forEach(x=>{x.textContent='—';x.style.color=''});document.querySelectorAll('.on').forEach(x=>x.className='');let errors=[];const value=id=>$(id).value.trim().normalize('NFKC');
+function read(id){let v=value(id);if(!v)return null;if(!/^([01]\d|2[0-3]):?[0-5]\d$/.test(v)){errors.push('時刻・時間を4桁で確認してください。');return null}return +v.slice(0,2)*60+Number(v.slice(-2))}
+let s=read('s'),c=value('n'),e=read('end'),l=read('last'),p=read('prev'),d=value('d')||'0';
+function margin(i,m){out[i].textContent=m<0?'超過 '+fmt(-m):fmt(m);out[i].style.color=m<0?'#ff9893':m<=30?'#ffd36a':'#74e5dd'}
+if(s!==null&&c!==''){
+let r=[300,360,840,960,1020,1440].findIndex(x=>s<x),[ft,f]=limits(r,+c);$('a'+r+c).className='on';
+out[0].textContent=clock(s+f);out[2].textContent=fmt(f);out[3].textContent=fmt(ft);
+if(l===0){errors.push('最終便の時間は1分以上です。');l=null}
+if(l!==null){
+if(l<=f&&l<=ft)out[5].textContent=clock(s+f-l);else errors.push('最終便だけで上限超過。');
+if(p!==null){margin(7,ft-p-l);if(p+l>ft){out[5].textContent='乗務超過';errors.push('乗務時間上限を超過しています。')}}
+}
+if(!/^\d{1,4}$/.test(d)||+d>=1440)errors.push('遅延は0〜1439分で入力してください。');
+else if(e!==null){
+let m=e+(e<s?1440:0)+Number(d)-s;
+if(m>=1440||m===0||m<(l||0)+(p||0))errors.push('開始・到着・乗務時間の整合を確認してください。対象は24時間未満です。');
+else{out[4].textContent=clock(s+m);out[6].textContent=fmt(m);margin(1,f-m)}
+}}
+$('warn').textContent=[...new Set(errors)].join(' ')
+}
+document.addEventListener('input',calc);$('n').onchange=calc;$('clear').onclick=()=>{document.querySelectorAll('input,select').forEach(x=>x.value='');calc()};calc()
+</script></html>
